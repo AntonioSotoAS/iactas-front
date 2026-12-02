@@ -18,6 +18,7 @@ import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import { toast } from "@/lib/toast"
 import { VisualizarActaModal } from "@/components/dashboard/actas-generadas-admin/visualizar-acta-modal"
+import { DetalleIntentosModal } from "@/components/dashboard/actas-generadas-admin/detalle-intentos-modal"
 
 export default function ActasGeneradasAdminPage() {
   const { user } = useUser()
@@ -31,6 +32,7 @@ export default function ActasGeneradasAdminPage() {
   const [selectedActa, setSelectedActa] = useState<ActaGenerada | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [modalInitialTab, setModalInitialTab] = useState<'acta' | 'modelo' | 'transcripcion'>('acta')
+  const [actaIntentos, setActaIntentos] = useState<ActaGenerada | null>(null)
 
   const {
     actas,
@@ -138,6 +140,10 @@ export default function ActasGeneradasAdminPage() {
     setSelectedActa(acta)
     setModalInitialTab('transcripcion')
     setIsModalOpen(true)
+  }
+
+  const handleViewIntentos = (acta: ActaGenerada) => {
+    setActaIntentos(acta)
   }
 
   const handleCloseModal = () => {
@@ -530,7 +536,8 @@ export default function ActasGeneradasAdminPage() {
   const columns = createColumns({
     onViewActa: handleViewActa,
     onViewModelo: handleViewModelo,
-    onViewTranscripcion: handleViewTranscripcion
+    onViewTranscripcion: handleViewTranscripcion,
+    onViewIntentos: handleViewIntentos
   })
 
   if (isLoading) {
@@ -745,6 +752,14 @@ export default function ActasGeneradasAdminPage() {
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         initialTab={modalInitialTab}
+      />
+
+      {/* Modal de detalle de intentos / reprocesar (solo admin) */}
+      <DetalleIntentosModal
+        acta={actaIntentos}
+        isOpen={!!actaIntentos}
+        onClose={() => setActaIntentos(null)}
+        onSuccess={() => refetch()}
       />
 
     </div>

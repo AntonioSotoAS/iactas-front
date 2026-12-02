@@ -31,7 +31,13 @@ export interface ActaGenerada {
     estado: string
     intentos: number
     max_intentos: number
-  }
+    prioridad?: string
+    error_message?: string | null
+    fecha_procesamiento?: string | null
+    fecha_completado?: string | null
+    created_at?: string
+    updated_at?: string
+  } | null
   created_at: string
   updated_at: string
 }

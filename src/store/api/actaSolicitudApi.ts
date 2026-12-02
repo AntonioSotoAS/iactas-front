@@ -95,6 +95,19 @@ export const actaSolicitudApi = baseApi.injectEndpoints({
       ],
     }),
 
+    // [ADMIN] Resetear intentos y volver a poner en cola
+    resetReprocesarActaSolicitud: builder.mutation<{ message: string; data: ActaSolicitudResponse; success: boolean }, number>({
+      query: (id) => ({
+        url: `/acta-solicitud/${id}/reset-reprocesar`,
+        method: 'POST',
+      }),
+      invalidatesTags: (result, error, id) => [
+        { type: 'ActaSolicitud', id },
+        'ActaSolicitud',
+        'ActasGeneradas',
+      ],
+    }),
+
     // Cancelar solicitud
     cancelActaSolicitud: builder.mutation<ActaSolicitudResponse, number>({
       query: (id) => ({
@@ -181,6 +194,7 @@ export const {
   useGetActaSolicitudByIdQuery,
   useUpdateActaSolicitudMutation,
   useRetryActaSolicitudMutation,
+  useResetReprocesarActaSolicitudMutation,
   useCancelActaSolicitudMutation,
   useMarkActaSolicitudCompletedMutation,
   useMarkActaSolicitudErrorMutation,

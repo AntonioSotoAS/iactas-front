@@ -254,6 +254,11 @@ export const downloadApi = createApi({
       // No invalidar tags para evitar almacenar en el estado
       invalidatesTags: [],
     }),
+    // Número de páginas de un .docx (real de Word o estimado por palabras)
+    getPageInfo: builder.query<{ paginas: number; palabras: number; fuente: 'documento' | 'estimado' }, string>({
+      query: (uri) => `/upload/page-info?uri=${encodeURIComponent(uri)}`,
+      keepUnusedDataFor: 3600,
+    }),
   }),
 })
 
@@ -270,4 +275,5 @@ export const {
 
 export const {
   useDownloadFileByUriMutation,
+  useGetPageInfoQuery,
 } = downloadApi 

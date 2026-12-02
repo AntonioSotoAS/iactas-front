@@ -4,15 +4,17 @@ import { ColumnDef } from "@tanstack/react-table"
 import { ActaGenerada, EstadoActa } from "@/types/actaGenerada"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { IconFileText, IconChevronDown, IconEye, IconFile, IconFileText as IconFileTextIcon } from "@tabler/icons-react"
+import { IconFileText, IconChevronDown, IconEye, IconFile, IconFileText as IconFileTextIcon, IconHistory } from "@tabler/icons-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { duracionEntre, formatearDuracion } from "@/lib/tiempos-acta"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface ViewCallbacks {
   onViewActa: (acta: ActaGenerada) => void
   onViewModelo: (acta: ActaGenerada) => void
   onViewTranscripcion: (acta: ActaGenerada) => void
+  onViewIntentos: (acta: ActaGenerada) => void
 }
 
 export const createColumns = (callbacks: ViewCallbacks): ColumnDef<ActaGenerada>[] => [
@@ -89,6 +91,48 @@ export const createColumns = (callbacks: ViewCallbacks): ColumnDef<ActaGenerada>
         <Badge className={getEstadoColor(estado)}>
           {getEstadoLabel(estado)}
         </Badge>
+      )
+    },
+  },
+  {
+    id: "intentos",
+    header: "Intentos",
+    cell: ({ row }) => {
+      const solicitud = row.original.acta_solicitud
+      if (!solicitud) {
+        return <span className="text-muted-foreground">-</span>
+      }
+      const agotados = solicitud.intentos >= solicitud.max_intentos
+      return (
+        <button
+          type="button"
+          onClick={() => callbacks.onViewIntentos(row.original)}
+          className={`text-sm font-medium underline-offset-2 hover:underline ${agotados ? "text-red-600" : ""}`}
+          title="Ver detalle de intentos"
+        >
+          {solicitud.intentos}/{solicitud.max_intentos}
+        </button>
+      )
+    },
+  },
+  {
+    id: "tiempo_generacion",
+    header: "Tiempo de generación",
+    cell: ({ row }) => {
+      const solicitud = row.original.acta_solicitud
+      const ms = duracionEntre(solicitud?.fecha_procesamiento, solicitud?.fecha_completado)
+      if (ms === null) {
+        return <span className="text-muted-foreground">{solicitud?.estado === "procesando" ? "En proceso..." : "—"}</span>
+      }
+      return (
+        <button
+          type="button"
+          onClick={() => callbacks.onViewIntentos(row.original)}
+          className="text-sm font-medium underline-offset-2 hover:underline"
+          title="Ver detalle de tiempos y páginas"
+        >
+          {formatearDuracion(ms)}
+        </button>
       )
     },
   },
@@ -174,6 +218,16 @@ export const createColumns = (callbacks: ViewCallbacks): ColumnDef<ActaGenerada>
                 <IconFileText className="h-4 w-4" />
                 Ver Transcripción
                 {!hasTranscripcion && <span className="text-xs text-muted-foreground ml-auto">(No disponible)</span>}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => callbacks.onViewIntentos(acta)}
+                disabled={!acta.acta_solicitud}
+                className="flex items-center gap-2"
+              >
+                <IconHistory className="h-4 w-4" />
+                Detalle (tiempos, páginas, intentos)
+                {!acta.acta_solicitud && <span className="text-xs text-muted-foreground ml-auto">(Sin solicitud)</span>}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
