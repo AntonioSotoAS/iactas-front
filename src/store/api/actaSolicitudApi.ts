@@ -108,6 +108,25 @@ export const actaSolicitudApi = baseApi.injectEndpoints({
       ],
     }),
 
+    // [ADMIN] Subir manualmente el .docx del acta generada
+    // (el nombre contiene "upload" para que baseQuery no fuerce Content-Type JSON)
+    uploadActaManual: builder.mutation<{ message: string; data: { urlActaGenerada: string }; success: boolean }, { id: number; archivo: File }>({
+      query: ({ id, archivo }) => {
+        const formData = new FormData()
+        formData.append('archivo', archivo)
+        return {
+          url: `/acta-solicitud/${id}/subir-acta-manual`,
+          method: 'POST',
+          body: formData,
+        }
+      },
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'ActaSolicitud', id },
+        'ActaSolicitud',
+        'ActasGeneradas',
+      ],
+    }),
+
     // Cancelar solicitud
     cancelActaSolicitud: builder.mutation<ActaSolicitudResponse, number>({
       query: (id) => ({
@@ -195,6 +214,7 @@ export const {
   useUpdateActaSolicitudMutation,
   useRetryActaSolicitudMutation,
   useResetReprocesarActaSolicitudMutation,
+  useUploadActaManualMutation,
   useCancelActaSolicitudMutation,
   useMarkActaSolicitudCompletedMutation,
   useMarkActaSolicitudErrorMutation,

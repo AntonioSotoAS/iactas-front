@@ -7,6 +7,20 @@ export enum EstadoActa {
   CONTENIDO_PROHIBIDO = 'contenido_prohibido'
 }
 
+// Tokens usados y costo aproximado de Gemini (lo guarda el back al completar el acta)
+export interface UsoGeminiActa {
+  modelo: string
+  tokensEntrada: number
+  tokensSalida: number
+  tokensPensamiento: number
+  tipoTrafico?: string
+  conPrioridad: boolean
+  precioEntradaUsdPorMillon: number | null
+  precioSalidaUsdPorMillon: number | null
+  costoUsd: number | null
+  calculadoEn: string
+}
+
 export interface ActaGenerada {
   id: number
   expediente: string
@@ -37,6 +51,17 @@ export interface ActaGenerada {
     fecha_completado?: string | null
     created_at?: string
     updated_at?: string
+    metadata?: {
+      uso_gemini?: UsoGeminiActa
+      subida_manual?: {
+        usuarioId: number
+        usuarioNombre: string | null
+        nombreOriginal: string
+        tamanoBytes: number
+        fecha: string
+      }
+      [key: string]: unknown
+    } | null
   } | null
   created_at: string
   updated_at: string

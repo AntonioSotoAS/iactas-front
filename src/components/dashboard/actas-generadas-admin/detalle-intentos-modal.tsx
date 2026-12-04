@@ -13,9 +13,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { IconAlertTriangle, IconRefresh, IconHistory } from "@tabler/icons-react"
+import { IconAlertTriangle, IconRefresh, IconHistory, IconUpload } from "@tabler/icons-react"
 import { ActaGenerada } from "@/types/actaGenerada"
-import { useResetReprocesarActaSolicitudMutation } from "@/store/api/actaSolicitudApi"
+import { useResetReprocesarActaSolicitudMutation, useUploadActaManualMutation } from "@/store/api/actaSolicitudApi"
 import { useGetPageInfoQuery } from "@/store/api/uploadApi"
 import { duracionEntre, formatearDuracion } from "@/lib/tiempos-acta"
 import { toast } from "@/lib/toast"
@@ -75,9 +75,14 @@ function TextoPaginas({ info }: { info: ReturnType<typeof useInfoPaginas> }) {
 export function DetalleIntentosModal({ acta, isOpen, onClose, onSuccess }: DetalleIntentosModalProps) {
   const [confirmando, setConfirmando] = useState(false)
   const [resetReprocesar, { isLoading }] = useResetReprocesarActaSolicitudMutation()
+  const [subirActaManual, { isLoading: subiendo }] = useUploadActaManualMutation()
+  const [archivoManual, setArchivoManual] = useState<File | null>(null)
 
   useEffect(() => {
-    if (!isOpen) setConfirmando(false)
+    if (!isOpen) {
+      setConfirmando(false)
+      setArchivoManual(null)
+    }
   }, [isOpen])
 
   const solicitud = acta?.acta_solicitud ?? null
@@ -88,6 +93,8 @@ export function DetalleIntentosModal({ acta, isOpen, onClose, onSuccess }: Detal
     paginasActa.data && paginasTranscripcion.data && paginasTranscripcion.data.palabras > 0
       ? Math.round((paginasActa.data.palabras / paginasTranscripcion.data.palabras) * 100)
       : null
+  const uso = solicitud?.metadata?.uso_gemini
+  const nf = (n?: number | null) => (n ?? 0).toLocaleString("es-PE")
   const msGeneracion = duracionEntre(solicitud?.fecha_procesamiento, solicitud?.fecha_completado)
   const msTotal = duracionEntre(solicitud?.created_at, solicitud?.fecha_completado)
   const estadoSolicitud = solicitud?.estado
@@ -99,6 +106,27 @@ export function DetalleIntentosModal({ acta, isOpen, onClose, onSuccess }: Detal
       : estadoSolicitud === "completada"
         ? "La solicitud ya fue completada."
         : null
+
+  const handleSubirManual = async () => {
+    if (!solicitud || !archivoManual) return
+    if (!archivoManual.name.toLowerCase().endsWith(".docx")) {
+      toast.error("El archivo debe ser un documento de Word (.docx)")
+      return
+    }
+    try {
+      await subirActaManual({ id: solicitud.id, archivo: archivoManual }).unwrap()
+      toast.success("Acta subida y guardada. La solicitud quedó como completada.")
+      setArchivoManual(null)
+      onSuccess?.()
+      onClose()
+    } catch (error) {
+      const mensaje =
+        error && typeof error === "object" && "data" in error
+          ? (error.data as { message?: string })?.message
+          : undefined
+      toast.error(mensaje || "No se pudo subir el acta")
+    }
+  }
 
   const handleReprocesar = async () => {
     if (!solicitud) return
@@ -227,6 +255,94 @@ export function DetalleIntentosModal({ acta, isOpen, onClose, onSuccess }: Detal
                   </div>
                 )}
               </div>
+            </div>
+
+            <div className="rounded-md border p-3">
+              <p className="mb-2 font-medium">Costo aproximado (Gemini)</p>
+              {!uso ? (
+                <p className="text-muted-foreground">
+                  Sin datos. Solo se registra para actas generadas desde que se activó el cálculo de costo.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-muted-foreground">Modelo</p>
+                    <p className="font-medium">{uso.modelo}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tipo de tráfico</p>
+                    <p className="font-medium">
+                      {uso.conPrioridad ? "Con prioridad (Priority PayGo)" : "Normal (Standard PayGo)"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tokens de entrada</p>
+                    <p className="font-medium">{nf(uso.tokensEntrada)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tokens de salida (acta)</p>
+                    <p className="font-medium">{nf(uso.tokensSalida)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tokens de pensamiento</p>
+                    <p className="font-medium">{nf(uso.tokensPensamiento)}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Tarifa (US$ por millón)</p>
+                    <p className="font-medium">
+                      {uso.precioEntradaUsdPorMillon !== null
+                        ? `entrada ${uso.precioEntradaUsdPorMillon} · salida ${uso.precioSalidaUsdPorMillon}`
+                        : "modelo sin tarifa registrada"}
+                    </p>
+                  </div>
+                  <div className="col-span-2 border-t pt-2">
+                    <p className="text-muted-foreground">Costo aproximado de esta acta</p>
+                    <p className="text-lg font-semibold">
+                      {uso.costoUsd !== null ? `US$ ${uso.costoUsd.toFixed(4)}` : "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Estimado con los precios oficiales de Google (endpoint global). El pensamiento del modelo se cobra como salida.
+                      No incluye impuestos; el monto final está en Facturación de Google Cloud.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-md border p-3">
+              <p className="mb-1 font-medium">Subir acta manualmente (.docx)</p>
+              {solicitud.metadata?.subida_manual && (
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Última subida manual: {solicitud.metadata.subida_manual.nombreOriginal} ·{" "}
+                  {formatearFecha(solicitud.metadata.subida_manual.fecha)}
+                  {solicitud.metadata.subida_manual.usuarioNombre ? ` · por ${solicitud.metadata.subida_manual.usuarioNombre}` : ""}
+                </p>
+              )}
+              <p className="mb-2 text-xs text-muted-foreground">
+                Se guarda igual que un acta generada: la solicitud pasa a <strong>completada</strong> y el acta a{" "}
+                <strong>generada</strong>, y el usuario la verá en Mis Actas Generadas.
+                {acta?.acta_generada_uri ? " Reemplazará el acta generada actual." : ""}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={(e) => setArchivoManual(e.target.files?.[0] ?? null)}
+                  disabled={subiendo || estadoSolicitud === "procesando"}
+                  className="text-xs file:mr-2 file:rounded-md file:border file:bg-background file:px-2 file:py-1 file:text-xs"
+                />
+                <Button
+                  size="sm"
+                  onClick={handleSubirManual}
+                  disabled={!archivoManual || subiendo || estadoSolicitud === "procesando"}
+                >
+                  <IconUpload className="h-4 w-4 mr-2" />
+                  {subiendo ? "Subiendo..." : "Subir y guardar acta"}
+                </Button>
+              </div>
+              {estadoSolicitud === "procesando" && (
+                <p className="mt-2 text-xs text-yellow-700">No se puede subir mientras Gemini la está procesando.</p>
+              )}
             </div>
 
             <div>

@@ -137,6 +137,26 @@ export const createColumns = (callbacks: ViewCallbacks): ColumnDef<ActaGenerada>
     },
   },
   {
+    id: "costo_aprox",
+    header: "Costo aprox.",
+    cell: ({ row }) => {
+      const uso = row.original.acta_solicitud?.metadata?.uso_gemini
+      if (!uso || uso.costoUsd === null || uso.costoUsd === undefined) {
+        return <span className="text-muted-foreground">—</span>
+      }
+      return (
+        <button
+          type="button"
+          onClick={() => callbacks.onViewIntentos(row.original)}
+          className="text-sm font-medium underline-offset-2 hover:underline"
+          title={`${uso.modelo} · ${uso.conPrioridad ? "con prioridad" : "normal"} · ver detalle`}
+        >
+          US$ {uso.costoUsd.toFixed(3)}
+        </button>
+      )
+    },
+  },
+  {
     accessorKey: "created_at",
     header: "Fecha de Creación",
     cell: ({ row }) => {
